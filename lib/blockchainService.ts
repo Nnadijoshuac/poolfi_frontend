@@ -17,35 +17,17 @@ export interface EventFilter {
   topics?: string[]
 }
 
-// Event ABI definitions for filtering
+// Event ABI definitions for filtering (PoolFi events)
 export const POOL_EVENTS_ABI = [
   {
     "anonymous": false,
     "inputs": [
       {"indexed": true, "internalType": "uint256", "name": "poolId", "type": "uint256"},
       {"indexed": true, "internalType": "address", "name": "contributor", "type": "address"},
-      {"indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256"}
+      {"indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256"},
+      {"indexed": false, "internalType": "uint256", "name": "totalContributed", "type": "uint256"}
     ],
     "name": "ContributionMade",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {"indexed": true, "internalType": "uint256", "name": "poolId", "type": "uint256"},
-      {"indexed": true, "internalType": "address", "name": "member", "type": "address"},
-      {"indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256"}
-    ],
-    "name": "FundsWithdrawn",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {"indexed": true, "internalType": "uint256", "name": "poolId", "type": "uint256"},
-      {"indexed": true, "internalType": "address", "name": "member", "type": "address"}
-    ],
-    "name": "MemberJoined",
     "type": "event"
   },
   {
@@ -69,6 +51,16 @@ export const POOL_EVENTS_ABI = [
       {"indexed": false, "internalType": "uint256", "name": "totalAmount", "type": "uint256"}
     ],
     "name": "PoolCompleted",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {"indexed": true, "internalType": "uint256", "name": "poolId", "type": "uint256"},
+      {"indexed": true, "internalType": "address", "name": "recipient", "type": "address"},
+      {"indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256"}
+    ],
+    "name": "FundsWithdrawn",
     "type": "event"
   }
 ] as const
@@ -147,8 +139,8 @@ export class BlockchainService {
 
 // Utility function to create blockchain service instance
 export function createBlockchainService(): BlockchainService | null {
-  const rpcUrl = process.env.NEXT_PUBLIC_REEF_RPC_URL
-  const contractAddress = process.env.NEXT_PUBLIC_POOL_MANAGER_ADDRESS
+  const rpcUrl = process.env.NEXT_PUBLIC_REEF_RPC_URL || 'http://34.123.142.246:8545'
+  const contractAddress = process.env.NEXT_PUBLIC_POOL_MANAGER_ADDRESS || '0xD7ACd2a9FD159E69Bb102A1ca21C9a3e3A5F771B'
 
   if (!rpcUrl || !contractAddress || contractAddress === '0x0000000000000000000000000000000000000000') {
     return null
@@ -159,7 +151,7 @@ export function createBlockchainService(): BlockchainService | null {
 
 // Helper function to format event data
 export function formatEventData(event: BlockchainEvent): {
-  type: 'contribution' | 'withdrawal' | 'join' | 'create' | 'complete'
+  type: 'contribution' | 'withdrawal' | 'join' | 'create' | 'complete' | 'cancel'
   title: string
   description: string
   amount?: string
@@ -183,26 +175,16 @@ export function formatEventData(event: BlockchainEvent): {
         transactionHash: event.transactionHash
       }
 
-    case 'FundsWithdrawn':
-      return {
-        type: 'withdrawal',
-        title: 'Funds Withdrawn',
-        description: `You withdrew from pool #${poolId}`,
-        amount: `${formatEther(event.args.amount)} REEF`,
-        poolId,
-        timestamp,
-        transactionHash: event.transactionHash
-      }
-
-    case 'MemberJoined':
-      return {
-        type: 'join',
-        title: 'Pool Joined',
-        description: `You joined pool #${poolId}`,
-        poolId,
-        timestamp,
-        transactionHash: event.transactionHash
-      }
+        case 'FundsWithdrawn':
+          return {
+            type: 'withdrawal',
+            title: 'Funds Withdrawn',
+            description: `You withdrew from pool #${poolId}`,
+            amount: `${formatEther(event.args.amount)} REEF`,
+            poolId,
+            timestamp,
+            transactionHash: event.transactionHash
+          }
 
     case 'PoolCreated':
       return {

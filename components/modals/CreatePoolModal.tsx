@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useCreatePool } from '@/hooks/usePoolManager'
 import toast from 'react-hot-toast'
 import PoolDetailsModal from './PoolDetailsModal'
@@ -30,6 +30,26 @@ export default function CreatePoolModal({ isOpen, onClose }: CreatePoolModalProp
 
   const { createPool, isLoading, isSuccess, error } = useCreatePool()
 
+  // Handle successful pool creation
+  useEffect(() => {
+    if (isSuccess) {
+      toast.success('Pool created successfully!')
+      setShowDetailsModal(false)
+      // Show invite modal after a short delay
+      setTimeout(() => {
+        setShowInviteModal(true)
+      }, 500)
+    }
+  }, [isSuccess])
+
+  // Handle errors
+  useEffect(() => {
+    if (error) {
+      toast.error(`Failed to create pool: ${error.message}`)
+      console.error('Pool creation error:', error)
+    }
+  }, [error])
+
   const handleNext = (e: React.FormEvent) => {
     e.preventDefault()
     setShowDetailsModal(true)
@@ -38,39 +58,38 @@ export default function CreatePoolModal({ isOpen, onClose }: CreatePoolModalProp
   const handleCreatePool = async (e: React.FormEvent) => {
     e.preventDefault()
     
-    if (!poolDetails.poolName || !poolDetails.description) {
-      toast.error('Please fill in all required fields')
+    if (!poolDetails.poolName) {
+      toast.error('Please fill in pool name')
       return
     }
 
-    // Skip contract deployment check for demo mode
-    // In production, this would check for deployed contracts
+    if (!formData.totalPool || parseFloat(formData.totalPool) <= 0) {
+      toast.error('Please enter a valid total pool amount')
+      return
+    }
 
-    // Calculate deadline (30 days from now for demo)
+    if (!formData.contributionAmount || parseFloat(formData.contributionAmount) <= 0) {
+      toast.error('Please enter a valid contribution amount')
+      return
+    }
+
+    if (parseFloat(formData.contributionAmount) >= parseFloat(formData.totalPool)) {
+      toast.error('Contribution amount must be less than total pool amount')
+      return
+    }
+
+    // Calculate deadline (30 days from now)
     const deadline = Math.floor(Date.now() / 1000) + (30 * 24 * 60 * 60)
 
-    try {
-      await createPool({
-        name: poolDetails.poolName,
-        description: poolDetails.description,
-        targetAmount: formData.totalPool,
-        contributionAmount: formData.contributionAmount,
-        maxMembers: formData.memberCount,
-        deadline: deadline
-      })
-
-      if (isSuccess) {
-        toast.success('Pool created successfully!')
-        setShowDetailsModal(false)
-        // Show invite modal after a short delay
-        setTimeout(() => {
-          setShowInviteModal(true)
-        }, 500)
-      }
-    } catch (err) {
-      toast.error('Failed to create pool')
-      console.error(err)
-    }
+    console.log('Attempting to create pool...')
+    createPool({
+      name: poolDetails.poolName,
+      description: poolDetails.description || `Pool created by ${poolDetails.poolName}`,
+      targetAmount: formData.totalPool,
+      contributionAmount: formData.contributionAmount,
+      maxMembers: formData.memberCount,
+      deadline: deadline
+    })
   }
 
   const handleClose = () => {
@@ -119,26 +138,40 @@ export default function CreatePoolModal({ isOpen, onClose }: CreatePoolModalProp
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Total Pool
+              Total Pool (REEF)
             </label>
             <input
-              type="text"
-              placeholder="$100"
+              type="number"
+              placeholder="100"
+              min="0"
+              step="0.01"
               value={formData.totalPool}
-              onChange={(e) => setFormData({ ...formData, totalPool: e.target.value })}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                  setFormData({ ...formData, totalPool: value });
+                }
+              }}
               className="input-field"
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Contribution Amount
+              Contribution Amount (REEF)
             </label>
             <input
-              type="text"
-              placeholder="$10"
+              type="number"
+              placeholder="10"
+              min="0"
+              step="0.01"
               value={formData.contributionAmount}
-              onChange={(e) => setFormData({ ...formData, contributionAmount: e.target.value })}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                  setFormData({ ...formData, contributionAmount: value });
+                }
+              }}
               className="input-field"
             />
           </div>
